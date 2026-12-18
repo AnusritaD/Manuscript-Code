@@ -1,0 +1,256 @@
+## Scripts for Figure 04
+### Figure 4 Availability and coverage of genomics education across Indian higher education institutions.
+
+"""
+Combined figure: Q4 (Course Offering) + Q9 (Genomics topics UpSet)
+Compact version, x-label overlap fixed (horizontal + vertical).
+Run this in Google Colab.
+"""
+
+import os
+from collections import Counter
+
+import pandas as pd
+import matplotlib.pyplot as plt
+import matplotlib.gridspec as gridspec
+
+# ------------------------------------------------------------------
+# 1. Load data (auto-prompts for upload in Colab if not present)
+# ------------------------------------------------------------------
+CSV_FILENAME = 'All_in_one_corrected.csv'
+
+if not os.path.exists(CSV_FILENAME):
+    try:
+        from google.colab import files
+        print(f"'{CSV_FILENAME}' not found. Please select your CSV file.")
+        uploaded = files.upload()
+        CSV_FILENAME = next(iter(uploaded))
+    except ImportError:
+        raise FileNotFoundError(f"'{CSV_FILENAME}' not found.")
+
+df = pd.read_csv(CSV_FILENAME)
+
+inst_col = "Institute's Name: "
+q4_col = [c for c in df.columns if 'Q4.' in c and 'currently offer courses' in c][0]
+q9_col = [c for c in df.columns if c.strip().startswith('Q9.')][0]
+print("Q4 column:", repr(q4_col))
+print("Q9 column:", repr(q9_col))
+
+# ------------------------------------------------------------------
+# 2. Q4 -- institute-level Yes/No (Yes if ANY respondent said Yes)
+# ------------------------------------------------------------------
+sub4 = df[[inst_col, q4_col]].dropna(subset=[inst_col]).copy()
+sub4[q4_col] = sub4[q4_col].astype(str).str.strip()
+
+
+def institute_status(vals):
+    if (vals == 'Yes').any():
+        return 'Yes'
+    elif (vals == 'No').any():
+        return 'No'
+    return 'Unknown'
+
+
+status = sub4.groupby(inst_col)[q4_col].apply(institute_status)
+yes_inst = int((status == 'Yes').sum())
+no_inst = int((status == 'No').sum())
+n4 = yes_inst + no_inst
+yes_pct = yes_inst / n4 * 100 if n4 else 0
+no_pct = no_inst / n4 * 100 if n4 else 0
+print(f"\nQ4: Yes={yes_inst} ({yes_pct:.1f}%), No={no_inst} ({no_pct:.1f}%), n={n4}")
+
+# ------------------------------------------------------------------
+# 3. Q9 -- institute-level topic sets
+# ------------------------------------------------------------------
+sub9 = df[[inst_col, q9_col]].dropna(subset=[inst_col, q9_col]).copy()
+
+
+def parse_topics(value):
+    parts = [p.strip() for p in str(value).split(',') if p.strip()]
+    return {p for p in parts if p.lower() != 'none of the above'}
+
+
+sub9['topics'] = sub9[q9_col].apply(parse_topics)
+institute_topics = sub9.groupby(inst_col)['topics'].apply(lambda s: set().union(*s))
+institute_topics = institute_topics[institute_topics.apply(len) > 0]
+n9 = len(institute_topics)
+print(f"Q9: {n9} institutes with >=1 topic")
+
+TOPIC_ORDER = ['Bioinformatics', 'Phylogenomics', 'NGS technologies',
+               'Genome assembly', 'Others']
+
+combo_counts = Counter(frozenset(s) for s in institute_topics)
+combo_counts = dict(sorted(combo_counts.items(), key=lambda kv: -kv[1]))
+topic_totals = {t: sum(1 for s in institute_topics if t in s) for t in TOPIC_ORDER}
+
+CORE_TRIO = {'Bioinformatics', 'NGS technologies', 'Phylogenomics'}
+
+
+def classify(combo):
+    if combo == {'Bioinformatics'}:
+        return 'green'
+    if CORE_TRIO.issubset(combo):
+        return 'red'
+    return 'blue'
+
+
+COLOR_HEX = {'red': '#E4726A', 'green': '#3E9B4F', 'blue': '#1f6bb0'}
+
+combos = list(combo_counts.keys())
+counts = list(combo_counts.values())
+bar_colors = [COLOR_HEX[classify(c)] for c in combos]
+n_combos, n_topics = len(combos), len(TOPIC_ORDER)
+
+# ------------------------------------------------------------------
+# 4. Layout (compact)
+# ------------------------------------------------------------------
+# --- Size / spacing controls (tweak these) --------------------------
+FIG_W, FIG_H = 18, 9   # overall figure size
+HSPACE = 0.14          # vertical gap between rows
+WSPACE = 0.03          # horizontal gap between columns
+BAR_WIDTH = 0.30       # Panel A bar width
+BAR_GAP = 0.56         # distance between the two Panel A bar centers (raised: stops label overlap)
+SIDE_PAD = 0.15        # empty space left/right of Panel A bars
+TOTALS_COL = 1.1       # width of per-topic totals column
+LABEL_COL = 0.65       # width of topic-name column
+PANEL_A_WIDTH = 0.78   # fraction of the top-left cell that Panel A occupies (raised to keep bars thick)
+GAP_TO_B = 0.045       # gap between Panel A and Panel B's y-axis
+LIFT_A = 0.035         # raises Panel A's x-axis away from the totals bars (figure fraction)
+XLABEL_SIZE = 10.5     # Panel A x-label font size
+# --------------------------------------------------------------------
+
+fig = plt.figure(figsize=(FIG_W, FIG_H))
+gs = gridspec.GridSpec(
+    2, 3,
+    width_ratios=[TOTALS_COL, LABEL_COL, 4.2],
+    height_ratios=[2.3, 1.5],
+    wspace=WSPACE, hspace=HSPACE,
+    figure=fig
+)
+fig.subplots_adjust(left=0.06, right=0.99, top=0.87, bottom=0.19)
+
+# ---------------- Panel A: Q4 bar chart (top-left) ----------------
+axA = fig.add_subplot(gs[0, 0:2])
+labels = ['Yes\n(Offers Course)', 'No\n(Does Not Offer)']
+vals = [yes_inst, no_inst]
+pcts = [yes_pct, no_pct]
+x_pos = [0, BAR_GAP]
+barsA = axA.bar(x_pos, vals, color=['#1f5fa8', '#d9534f'], width=BAR_WIDTH)
+for bar, v, p in zip(barsA, vals, pcts):
+    axA.text(bar.get_x() + bar.get_width() / 2,
+             bar.get_height() + max(vals) * 0.02,
+             f"{v} Institutes\n({p:.1f}%)",
+             ha='center', va='bottom', fontsize=13, fontweight='bold')
+axA.set_xticks(x_pos)
+axA.set_xticklabels(labels)
+axA.set_xlim(-(BAR_WIDTH / 2 + SIDE_PAD), BAR_GAP + BAR_WIDTH / 2 + SIDE_PAD)
+axA.set_ylabel('Number of Institutes', fontsize=12)
+axA.set_ylim(0, max(vals) * 1.25)
+axA.spines[['top', 'right']].set_visible(False)
+axA.tick_params(axis='x', labelsize=XLABEL_SIZE, pad=4)
+axA.set_title('A. Course Offering', fontsize=16, fontweight='bold',
+              pad=12, loc='left')
+
+# Shrink Panel A, place it at the right end of its cell (next to Panel B),
+# and lift its bottom edge so the x-labels clear the totals bars below.
+pos = axA.get_position()
+new_w = pos.width * PANEL_A_WIDTH
+new_x0 = pos.x0 + pos.width - new_w - GAP_TO_B
+axA.set_position([new_x0, pos.y0 + LIFT_A, new_w, pos.height - LIFT_A])
+
+# ---------------- Panel B: Q9 UpSet plot ----------------
+ax_bar = fig.add_subplot(gs[0, 2])
+ax_matrix = fig.add_subplot(gs[1, 2], sharex=ax_bar)
+ax_labels = fig.add_subplot(gs[1, 1], sharey=ax_matrix)
+ax_totals = fig.add_subplot(gs[1, 0], sharey=ax_matrix)
+
+x = range(n_combos)
+
+# Top bars
+ax_bar.bar(x, counts, color=bar_colors, width=0.6)
+for xi, c in zip(x, counts):
+    ax_bar.text(xi, c + max(counts) * 0.02, str(c),
+                ha='center', va='bottom', fontsize=13, fontweight='bold')
+ax_bar.set_ylabel('Number of Institutes', fontsize=12)
+ax_bar.spines[['top', 'right']].set_visible(False)
+ax_bar.axhline(0, color='black', linewidth=1)
+ax_bar.tick_params(axis='x', bottom=False, labelbottom=False)
+ax_bar.set_title('B. Specific Topics Within Genomics Covered in Curriculum',
+                 fontsize=16, fontweight='bold', pad=12, loc='left')
+
+# Matrix
+for row_i, topic in enumerate(TOPIC_ORDER):
+    y = n_topics - 1 - row_i
+    ax_matrix.axhspan(y - 0.5, y + 0.5,
+                      color='#f2f2f2' if row_i % 2 == 0 else 'white', zorder=0)
+
+for col_i, combo in enumerate(combos):
+    member_rows = [n_topics - 1 - TOPIC_ORDER.index(t) for t in TOPIC_ORDER if t in combo]
+    color = bar_colors[col_i]
+    if len(member_rows) > 1:
+        ax_matrix.plot([col_i, col_i], [min(member_rows), max(member_rows)],
+                       color=color, linewidth=2.5, zorder=1)
+    for row_i in range(n_topics):
+        y = n_topics - 1 - row_i
+        is_member = TOPIC_ORDER[row_i] in combo
+        ax_matrix.scatter(col_i, y, s=200 if is_member else 120,
+                          color=color if is_member else '#d9dee3',
+                          zorder=2, edgecolors='none')
+
+ax_matrix.set_yticks(range(n_topics))
+ax_matrix.set_yticklabels([])
+ax_matrix.set_xticks(list(x))
+ax_matrix.set_xticklabels([])
+ax_matrix.set_xlim(-0.6, n_combos - 0.4)
+ax_matrix.set_ylim(-0.6, n_topics - 0.4)
+for spine in ax_matrix.spines.values():
+    spine.set_visible(False)
+ax_matrix.tick_params(left=False, bottom=False)
+
+# Topic name labels
+for row_i, topic in enumerate(TOPIC_ORDER):
+    ax_labels.text(1.0, n_topics - 1 - row_i, topic,
+                   ha='right', va='center', fontsize=12)
+ax_labels.set_xlim(0, 1)
+ax_labels.axis('off')
+
+# Per-topic totals
+totals_ordered = [topic_totals[t] for t in TOPIC_ORDER[::-1]]
+ax_totals.barh(range(n_topics), totals_ordered, color='#1f6bb0', height=0.6)
+ax_totals.invert_xaxis()
+ax_totals.set_xlabel('Total Institutes\nCovering Topic', fontsize=10)
+ax_totals.tick_params(left=False, labelleft=False)
+for spine in ['top', 'left']:
+    ax_totals.spines[spine].set_visible(False)
+
+# ------------------------------------------------------------------
+# 5. Legend + footer
+# ------------------------------------------------------------------
+legend_handles = [plt.Rectangle((0, 0), 1, 1, color=COLOR_HEX[k])
+                  for k in ('blue', 'red', 'green')]
+legend_labels = ['General Combination',
+                 'Bioinformatics + NGS Technologies + Phylogenomics Together',
+                 'Bioinformatics Only']
+fig.legend(legend_handles, legend_labels,
+           title='Panel B – Highlighted Combinations',
+           loc='lower center', bbox_to_anchor=(0.5, 0.045),
+           ncol=3, fontsize=11, title_fontsize=12, frameon=True)
+
+fig.text(0.5, 0.005,
+         f"Panel A: n = {n4} institutes   |   "
+         f"Panel B: n = {n9} institutes   |   "
+         f"Each institute counted once\n"
+         f"Panel B: connected dots = topics covered together; "
+         f"bar height = institutes with that exact combination",
+         ha='center', va='bottom', fontsize=10, color='gray')
+
+
+plt.savefig('q4_q9_combined.tif', dpi=300, format='tiff', bbox_inches='tight')
+plt.savefig('q4_q9_combined.png', dpi=200, bbox_inches='tight')
+plt.savefig('q4_q9_combined.pdf', format='pdf', bbox_inches='tight')
+plt.show()
+
+print("\n✅ Saved: q4_q9_combined.tif / .png / .pdf")
+###########################################################################################################################################################
+from google.colab import files
+files.download("q4_q9_combined.pdf")

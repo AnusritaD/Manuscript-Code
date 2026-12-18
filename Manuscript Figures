@@ -1,3 +1,5 @@
+## Scripts for Figure 04
+### Figure 04 Availability and coverage of genomics education across Indian higher education institutions.
 
 """
 Combined figure: Q4 (Course Offering) + Q9 (Genomics topics UpSet)
@@ -249,3 +251,197 @@ plt.savefig('q4_q9_combined_per.pdf', format='pdf', bbox_inches='tight')
 plt.show()
 
 print("\n✅ Saved: q4_q9_combined.tif / .png / .pdf")
+###########################################################################################################################################################
+import os
+from google.colab import files
+
+target_file = "q4_q9_combined_per.pdf"
+alternative_file = "q4_q9_combined.pdf"
+########################################################################################################################################################################################################################################################################################################################################
+
+## Scripts for Figure 05
+### Figure 5  Institutional challenges and priority resource requirements for strengthening wildlife genomics education and research in India.
+
+"""
+Combined figure: Q15 (Challenges) + Q17 (Resource Needs)
+Unique institute counts, side-by-side in ONE graph (tighter spacing).
+Run this in Google Colab.
+"""
+
+import os
+from collections import Counter
+
+import pandas as pd
+import matplotlib.pyplot as plt
+
+# ------------------------------------------------------------------
+# 1. Load data (auto-prompts for upload in Colab if not present)
+# ------------------------------------------------------------------
+CSV_FILENAME = 'All_in_one_corrected.csv'
+
+if not os.path.exists(CSV_FILENAME):
+    try:
+        from google.colab import files
+        print(f"'{CSV_FILENAME}' not found. Please select your CSV file.")
+        uploaded = files.upload()
+        CSV_FILENAME = next(iter(uploaded))
+    except ImportError:
+        raise FileNotFoundError(f"'{CSV_FILENAME}' not found.")
+
+df = pd.read_csv(CSV_FILENAME)
+
+inst_col = "Institute's Name: "
+q15_col = [c for c in df.columns if 'Q15.' in c][0]
+q17_col = [c for c in df.columns if 'Q17.' in c][0]
+print("Q15 column:", repr(q15_col))
+print("Q17 column:", repr(q17_col))
+
+
+# ------------------------------------------------------------------
+# 2. Helper: institute-level union of selected options
+#    (substring matching, NOT comma-split, because option labels
+#    contain their own commas)
+# ------------------------------------------------------------------
+def institute_sets(question_col, canonical_options):
+    sub = df[[inst_col, question_col]].dropna().copy()
+    sub['sel'] = sub[question_col].apply(
+        lambda v: {opt for opt in canonical_options if opt in str(v)}
+    )
+    grouped = sub.groupby(inst_col)['sel'].apply(lambda s: set().union(*s))
+    return grouped[grouped.apply(len) > 0]
+
+
+# ------------------------------------------------------------------
+# 3. Q15 -- Challenges
+# ------------------------------------------------------------------
+Q15_OPTIONS = [
+    'Lack of institutional infrastructure',
+    'Lack of skilled personnel',
+    'Limited access to research data/databases',
+    'Lack of funding',
+    'Access to field stations',
+    'Inflexible curriculum',
+    'Administrative hurdles',
+    'Student difficulty in understanding core concepts or numerical problems',
+    'Others',
+]
+
+# display label -> set of raw options that count toward it
+Q15_DISPLAY = {
+    'Lack of Institutional Infrastructure': {'Lack of institutional infrastructure'},
+    'Lack of Funding': {'Lack of funding'},
+    'Lack of Skilled Personnel': {'Lack of skilled personnel'},
+    'Limited Access to Field Stations': {'Access to field stations',
+                                         'Limited access to research data/databases'},
+    'Student Difficulty in Understanding': {
+        'Student difficulty in understanding core concepts or numerical problems'},
+    'Administrative Hurdles': {'Administrative hurdles'},
+    'Inflexible Curriculum': {'Inflexible curriculum'},
+}
+Q15_COLORS = {
+    'Lack of Institutional Infrastructure': '#1f5fa8',
+    'Lack of Funding': '#d9534f',
+    'Lack of Skilled Personnel': '#2e9e5b',
+    'Limited Access to Field Stations': '#e8a13a',
+    'Student Difficulty in Understanding': '#7b52ae',
+    'Administrative Hurdles': '#12a68a',
+    'Inflexible Curriculum': '#f0871e',
+}
+
+inst15 = institute_sets(q15_col, Q15_OPTIONS)
+n15 = len(inst15)
+c15 = Counter()
+for chal in inst15:
+    for disp, raws in Q15_DISPLAY.items():
+        if chal & raws:
+            c15[disp] += 1
+df15 = pd.Series(c15).sort_values(ascending=False).rename('Count').to_frame()
+df15['Pct'] = df15['Count'] / n15 * 100
+df15['Color'] = [Q15_COLORS.get(i, '#999999') for i in df15.index]
+print(f"\nQ15: {n15} institutes\n", df15[['Count', 'Pct']])
+
+# ------------------------------------------------------------------
+# 4. Q17 -- Resource needs
+# ------------------------------------------------------------------
+Q17_DISPLAY = {
+    'More funding for research and teaching': 'More Funding for\nResearch & Teaching',
+    'Training workshops for faculty': 'Training Workshops\nfor Faculty',
+    'New teaching materials': 'New Teaching Materials\n(Case Studies, Datasets)',
+    'Access to advanced computational infrastructure': 'Access to Advanced\nComputational Infrastructure',
+    'Industry collaborations': 'Industry Collaborations\n& Student Internships',
+    'Access to trained expert or consultant': 'Access to Trained\nExperts & Consultants',
+    'Access to journals': 'Access to Journals\n& Research Papers',
+    'Basic Equipment': 'Basic Lab Equipment\n(PCR, Freezers, etc.)',
+}
+
+inst17 = institute_sets(q17_col, list(Q17_DISPLAY))
+n17 = len(inst17)
+c17 = Counter()
+for res in inst17:
+    for canon in res:
+        c17[Q17_DISPLAY[canon]] += 1
+df17 = pd.Series(c17).sort_values(ascending=False).rename('Count').to_frame()
+df17['Pct'] = df17['Count'] / n17 * 100
+n = len(df17)
+shades = [plt.cm.Blues(0.90 - 0.55 * i / max(n - 1, 1)) for i in range(n)]  # darkest = largest
+df17['Color'] = shades
+print(f"\nQ17: {n17} institutes\n", df17[['Count', 'Pct']])
+
+# ------------------------------------------------------------------
+# 5. Combined plot -- two panels, shared x-scale, TIGHT spacing
+# ------------------------------------------------------------------
+# --- Spacing controls (tweak these) ---------------------------------
+WSPACE = 0.30      # gap between panels (smaller = closer). Try 0.25-0.40
+XLIM_PAD = 1.15    # right-hand headroom for the % labels (smaller = tighter)
+FIG_W, FIG_H = 26, 11
+# --------------------------------------------------------------------
+
+shared_max = max(df15['Count'].max(), df17['Count'].max())
+
+fig, (axA, axB) = plt.subplots(1, 2, figsize=(FIG_W, FIG_H), sharex=True)
+
+# Manual layout (tight_layout would override wspace, so it is NOT used).
+# bottom is raised to leave room for the footer line below the x-labels.
+fig.subplots_adjust(left=0.14, right=0.985, top=0.88, bottom=0.13, wspace=WSPACE)
+
+
+def draw_panel(ax, data, title, xlabel):
+    d = data.sort_values('Count', ascending=True)  # largest ends up on top
+    bars = ax.barh(d.index, d['Count'], color=list(d['Color']), height=0.65)
+    for bar, v, p in zip(bars, d['Count'], d['Pct']):
+        w = bar.get_width()
+        y = bar.get_y() + bar.get_height() / 2
+        ax.text(w / 2, y, f"{v}", ha='center', va='center',
+                fontsize=17, fontweight='bold', color='white')
+        ax.text(w + shared_max * 0.015, y, f"{p:.1f}%", ha='left', va='center',
+                fontsize=14, fontweight='bold', color='black')
+    ax.set_title(title, fontsize=18, fontweight='bold', pad=14, loc='left')
+    ax.set_xlabel(xlabel, fontsize=14)
+    ax.set_xlim(0, shared_max * XLIM_PAD)
+    for s in ['top', 'right', 'left']:
+        ax.spines[s].set_visible(False)
+    ax.axvline(0, color='black', linewidth=1)
+    ax.tick_params(axis='y', labelsize=13)
+    ax.tick_params(axis='x', labelbottom=True)
+    for lab in ax.get_yticklabels():
+        lab.set_fontweight('bold')
+
+
+draw_panel(axA, df15, "A. Challenges Faced",
+           "Number of Unique Institutes Reporting")
+draw_panel(axB, df17, "B. Resources That Would Help Most",
+           "Number of Unique Institutes Requesting")
+
+# Single combined footer (replaces the separate per-panel "n = ..." text
+# and the old footer, which were overlapping)
+fig.text(0.5, 0.02,
+         f"n = {n15} institutes   |  n = {n17} institutes  |  "
+         f"Each institute counted once per category ",
+         ha='center', va='bottom', fontsize=12, color='gray')
+plt.savefig('q15_q17_combined.pdf', format='pdf', bbox_inches='tight')
+plt.show()
+############################################################################################################################################################
+
+from google.colab import files
+files.download("q15_q17_combined.tif")
+#######################################################################################################################################################################################################################################################################################################################################

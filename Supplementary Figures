@@ -309,4 +309,265 @@ from google.colab import files
 files.download("q6_course_levels_venn.pdf")
 ####################################################################################################################################################
 
+## Scripts for Figure 15
+### Figure 15 To what extent are concepts from Genetics & Heredity integrated into Evolutionary Biology courses?
 
+"""
+Q7. To what extent are concepts from Genetics & Heredity integrated into
+Evolutionary Biology courses? (University-level responses -- unique institutes only)
+Run this in Google Colab.
+
+Extracts institute-level integration-level selections from Q7. This
+question allows multiple selections per response (and some institutes have
+multiple respondents), and its option labels contain internal commas
+(e.g. "Extensively (e.g., a full course)"), so a naive comma-split would
+break them apart. This script matches against the four canonical option
+phrases instead, unions selections per institute, and counts how many
+institutes selected each level (an institute may be counted under more
+than one level, so percentages need not sum to 100%).
+"""
+
+import os
+from collections import Counter
+
+import pandas as pd
+import matplotlib.pyplot as plt
+
+# ------------------------------------------------------------------
+# 1. Load data (auto-prompts for upload in Colab if not already present)
+# ------------------------------------------------------------------
+CSV_FILENAME = 'All_in_one_corrected.csv'
+
+if not os.path.exists(CSV_FILENAME):
+    try:
+        from google.colab import files
+        print(f"'{CSV_FILENAME}' not found in the Colab runtime.")
+        print("A file picker will open -- please select your CSV file.")
+        uploaded = files.upload()
+        CSV_FILENAME = next(iter(uploaded))
+    except ImportError:
+        raise FileNotFoundError(
+            f"'{CSV_FILENAME}' not found. Place the CSV in the working "
+            f"directory, or update CSV_FILENAME to the correct path."
+        )
+
+df = pd.read_csv(CSV_FILENAME)
+
+# ------------------------------------------------------------------
+# 2. Identify columns
+# ------------------------------------------------------------------
+inst_col = "Institute's Name: "
+q7_col = [c for c in df.columns if 'Q7.' in c][0]
+print("Institute column:", repr(inst_col))
+print("Q7 column       :", repr(q7_col))
+
+# ------------------------------------------------------------------
+# 3. Canonical option phrases (matched by substring, NOT comma-split,
+#    since the option labels contain their own internal commas)
+# ------------------------------------------------------------------
+LEVELS = [
+    'Extensively (e.g., a full course)',
+    'Moderately (e.g., a dedicated module)',
+    'Minimally (e.g., a few lectures)',
+    'Not at all',
+]
+
+def parse_levels(value):
+    text = str(value)
+    return {lvl for lvl in LEVELS if lvl in text}
+
+sub = df[[inst_col, q7_col]].dropna(subset=[inst_col, q7_col]).copy()
+sub['levels'] = sub[q7_col].apply(parse_levels)
+
+# Institutes with multiple respondents are aggregated into one (union of
+# all levels any respondent from that institute selected).
+institute_levels = (
+    sub.groupby(inst_col)['levels']
+       .apply(lambda series: set().union(*series))
+)
+institute_levels = institute_levels[institute_levels.apply(len) > 0]
+total_institutes = len(institute_levels)
+print(f"\nTotal unique institutes (answered Q7): {total_institutes}")
+
+# ------------------------------------------------------------------
+# 4. Count institutes per level
+# ------------------------------------------------------------------
+counts = Counter()
+for levels in institute_levels:
+    for lvl in levels:
+        counts[lvl] += 1
+
+level_counts = pd.Series(counts).reindex(LEVELS)  # keep fixed display order
+level_pcts = level_counts / total_institutes * 100
+print("\nLevel counts:")
+for lvl in LEVELS:
+    print(f"  {level_counts[lvl]:>3}  ({level_pcts[lvl]:.1f}%)  {lvl}")
+
+# ------------------------------------------------------------------
+# 5. Plot -- vertical bar chart
+# ------------------------------------------------------------------
+short_labels = ['Extensively\n(e.g., a full course)', 'Moderately\n(e.g., a dedicated module)',
+                 'Minimally\n(e.g., a few lectures)', 'Not at all']
+colors = ['#2b7bba', '#6ba33d', '#f5b700', '#e01414']
+
+fig, ax = plt.subplots(figsize=(13, 10))
+bars = ax.bar(short_labels, level_counts.values, color=colors, width=0.6)
+
+max_count = level_counts.max()
+for bar, v, p in zip(bars, level_counts.values, level_pcts.values):
+    ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + max_count * 0.02,
+            f"{p:.1f}%", ha='center', va='bottom', fontsize=17, fontweight='bold', color='#333333')
+    ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() / 2, f"{v}",
+            ha='center', va='center', fontsize=20, fontweight='bold', color='white')
+
+ax.set_ylabel('Number of Institutes', fontsize=14)
+ax.set_xlabel('Level of Integration', fontsize=14)
+ax.set_title('To what extent are concepts from Genetics & Heredity\n'
+              'integrated into Evolutionary Biology courses?',
+              fontsize=19, fontweight='bold')
+ax.set_ylim(0, max_count * 1.25)
+for spine in ['top', 'right']:
+    ax.spines[spine].set_visible(False)
+ax.axhline(0, color='black', linewidth=1)
+
+# Legend mapping color -> full option text
+handles = [plt.Rectangle((0, 0), 1, 1, color=c) for c in colors]
+ax.legend(handles, LEVELS, loc='upper right', fontsize=13, frameon=True)
+
+fig.text(0.99, 0.005,
+          f"Total unique institutes (excluding blanks): {total_institutes}  |  "
+          f"Institutes with multiple respondents are aggregated into one",
+          ha='right', fontsize=11, color='gray')
+
+plt.tight_layout(rect=[0, 0.02, 1, 1])
+plt.savefig('q7_genetics_integration.tif', dpi=300, format='tiff', bbox_inches='tight')
+plt.savefig('q7_genetics_integration.png', dpi=200, bbox_inches='tight')
+plt.savefig('q7_genetics_integration.pdf', format='pdf', bbox_inches='tight')
+plt.show()
+
+print("\n✅ Chart saved as q7_genetics_integration.tif (HD) and q7_genetics_integration.png (preview)")
+#############################################################################
+from google.colab import files
+files.download("q7_genetics_integration.pdf")
+####################################################################################################################################################
+
+## Scripts for Figure 16
+### Figure 16 To what extent are Big Data & Genomics concepts integrated into Evolutionary Biology courses?
+import os
+from collections import Counter
+
+import pandas as pd
+import matplotlib.pyplot as plt
+
+# ------------------------------------------------------------------
+# 1. Load data (auto-prompts for upload in Colab if not already present)
+# ------------------------------------------------------------------
+CSV_FILENAME = 'All_in_one_corrected.csv'
+
+if not os.path.exists(CSV_FILENAME):
+    try:
+        from google.colab import files
+        print(f"'{CSV_FILENAME}' not found in the Colab runtime.")
+        print("A file picker will open -- please select your CSV file.")
+        uploaded = files.upload()
+        CSV_FILENAME = next(iter(uploaded))
+    except ImportError:
+        raise FileNotFoundError(
+            f"'{CSV_FILENAME}' not found. Place the CSV in the working "
+            f"directory, or update CSV_FILENAME to the correct path."
+        )
+
+df = pd.read_csv(CSV_FILENAME)
+
+# ------------------------------------------------------------------
+# 2. Identify columns
+# ------------------------------------------------------------------
+inst_col = "Institute's Name: "
+q8_col = [c for c in df.columns if 'Q8.' in c][0]
+print("Institute column:", repr(inst_col))
+print("Q8 column       :", repr(q8_col))
+
+# ------------------------------------------------------------------
+# 3. Canonical option phrases (matched by substring, NOT comma-split,
+#    since the option labels contain their own internal commas)
+# ------------------------------------------------------------------
+LEVELS = [
+    'Extensively (e.g., a full course)',
+    'Moderately (e.g., a dedicated module)',
+    'Minimally (e.g., a few lectures)',
+    'Not at all',
+]
+
+def parse_levels(value):
+    text = str(value)
+    return {lvl for lvl in LEVELS if lvl in text}
+
+sub = df[[inst_col, q8_col]].dropna(subset=[inst_col, q8_col]).copy()
+sub['levels'] = sub[q8_col].apply(parse_levels)
+
+# Institutes with multiple respondents are aggregated into one (union of
+# all levels any respondent from that institute selected).
+institute_levels = (
+    sub.groupby(inst_col)['levels']
+       .apply(lambda series: set().union(*series))
+)
+institute_levels = institute_levels[institute_levels.apply(len) > 0]
+total_institutes = len(institute_levels)
+print(f"\nTotal unique institutes (answered Q8): {total_institutes}")
+
+# ------------------------------------------------------------------
+# 4. Count selections per level. Percentages are of TOTAL SELECTIONS
+#    (sum of counts), not of total institutes, matching the reference.
+# ------------------------------------------------------------------
+counts = Counter()
+for levels in institute_levels:
+    for lvl in levels:
+        counts[lvl] += 1
+
+level_counts = pd.Series(counts).reindex(LEVELS)  # keep fixed display order
+total_responses = int(level_counts.sum())
+level_pcts = level_counts / total_responses * 100
+print(f"\nTotal responses (excluding blanks): {total_responses}")
+for lvl in LEVELS:
+    print(f"  {level_counts[lvl]:>3}  ({level_pcts[lvl]:.1f}%)  {lvl}")
+
+# ------------------------------------------------------------------
+# 5. Plot -- vertical bar chart
+# ------------------------------------------------------------------
+short_labels = ['Extensively\n(e.g., a full course)', 'Moderately\n(e.g., a dedicated module)',
+                 'Minimally\n(e.g., a few lectures)', 'Not at all']
+colors = ['#2b7bba', '#6ba33d', '#f5b700', '#e0761e']
+
+fig, ax = plt.subplots(figsize=(13, 10))
+bars = ax.bar(short_labels, level_counts.values, color=colors, width=0.6)
+
+max_count = level_counts.max()
+for bar, v, p in zip(bars, level_counts.values, level_pcts.values):
+    ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + max_count * 0.02,
+            f"{p:.1f}%", ha='center', va='bottom', fontsize=17, fontweight='bold', color='#333333')
+    ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() / 2, f"{v}",
+            ha='center', va='center', fontsize=20, fontweight='bold', color='white')
+
+ax.set_ylabel('Number of Responses', fontsize=14)
+ax.set_xlabel('Level of Integration', fontsize=14)
+ax.set_title('To what extent are Big Data & Genomics concepts\n'
+              'integrated into Evolutionary Biology courses?',
+              fontsize=19, fontweight='bold')
+ax.set_ylim(0, max_count * 1.3)
+for spine in ['top', 'right']:
+    ax.spines[spine].set_visible(False)
+ax.axhline(0, color='black', linewidth=1)
+
+fig.text(0.99, 0.005,
+          f"""Total unique institutes (excluding blanks): {total_institutes}|
+          Institutes with multiple respondents are aggregated into one""",
+          ha='right', fontsize=11, color='gray')
+
+plt.tight_layout(rect=[0, 0.02, 1, 1])
+plt.savefig('q8_bigdata_genomics_integration.tif', dpi=300, format='tiff', bbox_inches='tight')
+plt.savefig('q8_bigdata_genomics_integration.png', dpi=200, bbox_inches='tight')
+plt.savefig('q8_bigdata_genomics_integration.pdf', format='pdf', bbox_inches='tight')
+plt.show()
+
+print("\n✅ Chart saved as q8_bigdata_genomics_integration.tif (HD) and "
+      "q8_bigdata_genomics_integration.png (preview)")

@@ -717,5 +717,91 @@ from google.colab import files
 files.download("q7_vs_q8_integration.tif")
 ####################################################################################################################################################
 
+import os
+import pandas as pd
+import matplotlib.pyplot as plt
 
+CSV_FILE = "All in one corrected.csv"
+NAME_COL = 2    # Institute's Name
+Q12_COL = 16    # Q12. Hands-on practical modules
+
+CATEGORIES = ["Yes", "No, but we plan to introduce it.", "No"]   # also the tie-break order
+TICK_LABELS = ["Yes", "No, But Plan to\nIntroduce It", "No"]
+LEGEND_LABELS = ["Yes", "No, But Plan to Introduce", "No"]
+COLORS = ["#2E9E5E", "#E8A838", "#E05C5C"]
+
+# ---------- Load data ----------
+# Auto-prompts for upload in Colab if the file is not already present
+if not os.path.exists(CSV_FILE):
+    try:
+        from google.colab import files
+        print(f"'{CSV_FILE}' not found in the Colab runtime.")
+        print("A file picker will open -- please select your CSV file.")
+        uploaded = files.upload()
+        CSV_FILE = next(iter(uploaded))
+    except ImportError:
+        raise FileNotFoundError(
+            f"'{CSV_FILE}' not found. Place the CSV in the working "
+            f"directory, or update CSV_FILE to the correct path."
+        )
+
+# The header spans several lines, so read without one and keep rows with a numeric Sl. No.
+df = pd.read_csv(CSV_FILE, header=None, dtype=str, encoding="utf-8", encoding_errors="replace")
+df = df[df[0].str.strip().str.isdigit().fillna(False) & df[NAME_COL].notna()]
+
+data = pd.DataFrame({
+    "institute": df[NAME_COL].str.strip(),
+    "answer": df[Q12_COL].str.strip(),
+})
+data = data[data["answer"].isin(CATEGORIES)]   # drop blank answers
+
+# ---------- One answer per institute ----------
+def majority(answers):
+    counts = answers.value_counts()
+    # Most frequent answer; ties go to the earliest entry in CATEGORIES
+    return max(CATEGORIES, key=lambda c: counts.get(c, 0))
+
+per_institute = data.groupby("institute")["answer"].agg(majority)
+values = per_institute.value_counts().reindex(CATEGORIES, fill_value=0)
+total = values.sum()
+percent = values / total * 100
+print(values, "\nTotal institutes:", total)
+
+# ---------- Plot ----------
+fig, ax = plt.subplots(figsize=(11, 8))
+bars = ax.bar(TICK_LABELS, values, width=0.5, color=COLORS, edgecolor="white", linewidth=1.5, zorder=3)
+
+for bar, n, p in zip(bars, values, percent):
+    x = bar.get_x() + bar.get_width() / 2
+    ax.text(x, n + 0.6, f"{p:.1f}%", ha="center", va="bottom",
+            fontsize=13, fontweight="bold", color="#222222")
+    ax.text(x, n / 2, str(n), ha="center", va="center",
+            fontsize=18, fontweight="bold", color="white")
+
+ax.set_title("Are There Hands-on Practical Modules Related to\n"
+             "Evolutionary / Ecological / Wildlife Genetics\n"
+             "Offered to Students?", fontsize=13, fontweight="bold", pad=20)
+ax.set_ylabel("Number of Unique Institutes", fontsize=12)
+ax.set_ylim(0, values.max() * 1.22)
+ax.yaxis.grid(True, linestyle="--", alpha=0.5, color="gray", zorder=0)
+ax.set_axisbelow(True)
+for side in ["top", "right", "left"]:
+    ax.spines[side].set_visible(False)
+plt.setp(ax.get_xticklabels(), fontsize=12, fontweight="bold")
+ax.tick_params(axis="x", length=0, pad=10)
+
+ax.legend(bars, [f"{l} \u2014 {n} institutes ({p:.1f}%)"
+                 for l, n, p in zip(LEGEND_LABELS, values, percent)],
+          title="Response Categories", loc="upper right", fontsize=10, title_fontsize=10)
+
+fig.text(0.98, 0.01, f"Total unique institutes: {total}  |  Each institute counted once (majority response)",
+         ha="right", fontsize=9, color="gray")
+
+plt.tight_layout(rect=(0, 0.02, 1, 1))
+plt.savefig("hands_on_modules_chart.png", dpi=200, bbox_inches="tight")
+plt.show()
+#############################################################################
+from google.colab import files
+files.download("hands_on_modules_chart.png")
+####################################################################################################################################################
 

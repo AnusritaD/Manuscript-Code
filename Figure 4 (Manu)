@@ -252,5 +252,3 @@ plt.show()
 
 print("\n✅ Saved: q4_q9_combined.tif / .png / .pdf")
 ###########################################################################################################################################################
-from google.colab import files
-files.download("q4_q9_combined.pdf")

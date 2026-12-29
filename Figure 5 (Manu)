@@ -180,6 +180,3 @@ fig.text(0.5, 0.02,
 plt.savefig('q15_q17_combined.pdf', format='pdf', bbox_inches='tight')
 plt.show()
 ############################################################################################################################################################
-
-from google.colab import files
-files.download("q15_q17_combined.tif")

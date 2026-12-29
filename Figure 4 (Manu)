@@ -249,6 +249,4 @@ plt.savefig('q4_q9_combined.tif', dpi=300, format='tiff', bbox_inches='tight')
 plt.savefig('q4_q9_combined.png', dpi=200, bbox_inches='tight')
 plt.savefig('q4_q9_combined.pdf', format='pdf', bbox_inches='tight')
 plt.show()
-
-print("\n✅ Saved: q4_q9_combined.tif / .png / .pdf")
 ###########################################################################################################################################################

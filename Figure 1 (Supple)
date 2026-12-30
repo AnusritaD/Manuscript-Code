@@ -112,3 +112,4 @@ plt.savefig('q5_course_categories.tif', dpi=300, format='tiff', bbox_inches='tig
 plt.savefig('q5_course_categories.png', dpi=200, bbox_inches='tight')
 plt.savefig('q5_course_categories.pdf', format='pdf', bbox_inches='tight')
 plt.show()
+############################################################################################################################################################

@@ -1,5 +1,5 @@
-## Scripts for Figure 13
-### Figure 13 Courses Listed by Institutions.
+## Scripts for Figure 
+### Figure Courses Listed by Institutions.
 
 """
 Q5: Courses Listed by Institutions (If Yes - Courses Offered / If No - Plans to Introduce)
@@ -112,10 +112,10 @@ plt.savefig('q5_course_categories.tif', dpi=300, format='tiff', bbox_inches='tig
 plt.savefig('q5_course_categories.png', dpi=200, bbox_inches='tight')
 plt.savefig('q5_course_categories.pdf', format='pdf', bbox_inches='tight')
 plt.show()
-####################################################################################################################################################
+####################################################################################################################################################################################
 
-## Scripts for Figure 14
-### Figure 14 At What Level Are Courses Being Offered? Venn Diagram
+## Scripts for Figure 
+### Figure At What Level Are Courses Being Offred? Venn Diagram.
 
 """
 Q6: At What Level Are Courses Being Offered? -- Venn Diagram (Unique Institute Distribution)
@@ -299,266 +299,10 @@ plt.savefig('q6_course_levels_venn.tif', dpi=300, format='tiff', bbox_inches='ti
 plt.savefig('q6_course_levels_venn.png', dpi=200, bbox_inches='tight')
 plt.savefig('q6_course_levels_venn.pdf', format='pdf', bbox_inches='tight')
 plt.show()
-####################################################################################################################################################
+####################################################################################################################################################################################
 
-## Scripts for Figure 15
-### Figure 15 To what extent are concepts from Genetics & Heredity integrated into Evolutionary Biology courses?
-
-"""
-Q7. To what extent are concepts from Genetics & Heredity integrated into
-Evolutionary Biology courses? (University-level responses -- unique institutes only)
-Run this in Google Colab.
-
-Extracts institute-level integration-level selections from Q7. This
-question allows multiple selections per response (and some institutes have
-multiple respondents), and its option labels contain internal commas
-(e.g. "Extensively (e.g., a full course)"), so a naive comma-split would
-break them apart. This script matches against the four canonical option
-phrases instead, unions selections per institute, and counts how many
-institutes selected each level (an institute may be counted under more
-than one level, so percentages need not sum to 100%).
-"""
-
-import os
-from collections import Counter
-
-import pandas as pd
-import matplotlib.pyplot as plt
-
-# ------------------------------------------------------------------
-# 1. Load data (auto-prompts for upload in Colab if not already present)
-# ------------------------------------------------------------------
-CSV_FILENAME = 'All_in_one_corrected.csv'
-
-if not os.path.exists(CSV_FILENAME):
-    try:
-        from google.colab import files
-        print(f"'{CSV_FILENAME}' not found in the Colab runtime.")
-        print("A file picker will open -- please select your CSV file.")
-        uploaded = files.upload()
-        CSV_FILENAME = next(iter(uploaded))
-    except ImportError:
-        raise FileNotFoundError(
-            f"'{CSV_FILENAME}' not found. Place the CSV in the working "
-            f"directory, or update CSV_FILENAME to the correct path."
-        )
-
-df = pd.read_csv(CSV_FILENAME)
-
-# ------------------------------------------------------------------
-# 2. Identify columns
-# ------------------------------------------------------------------
-inst_col = "Institute's Name: "
-q7_col = [c for c in df.columns if 'Q7.' in c][0]
-print("Institute column:", repr(inst_col))
-print("Q7 column       :", repr(q7_col))
-
-# ------------------------------------------------------------------
-# 3. Canonical option phrases (matched by substring, NOT comma-split,
-#    since the option labels contain their own internal commas)
-# ------------------------------------------------------------------
-LEVELS = [
-    'Extensively (e.g., a full course)',
-    'Moderately (e.g., a dedicated module)',
-    'Minimally (e.g., a few lectures)',
-    'Not at all',
-]
-
-def parse_levels(value):
-    text = str(value)
-    return {lvl for lvl in LEVELS if lvl in text}
-
-sub = df[[inst_col, q7_col]].dropna(subset=[inst_col, q7_col]).copy()
-sub['levels'] = sub[q7_col].apply(parse_levels)
-
-# Institutes with multiple respondents are aggregated into one (union of
-# all levels any respondent from that institute selected).
-institute_levels = (
-    sub.groupby(inst_col)['levels']
-       .apply(lambda series: set().union(*series))
-)
-institute_levels = institute_levels[institute_levels.apply(len) > 0]
-total_institutes = len(institute_levels)
-print(f"\nTotal unique institutes (answered Q7): {total_institutes}")
-
-# ------------------------------------------------------------------
-# 4. Count institutes per level
-# ------------------------------------------------------------------
-counts = Counter()
-for levels in institute_levels:
-    for lvl in levels:
-        counts[lvl] += 1
-
-level_counts = pd.Series(counts).reindex(LEVELS)  # keep fixed display order
-level_pcts = level_counts / total_institutes * 100
-print("\nLevel counts:")
-for lvl in LEVELS:
-    print(f"  {level_counts[lvl]:>3}  ({level_pcts[lvl]:.1f}%)  {lvl}")
-
-# ------------------------------------------------------------------
-# 5. Plot -- vertical bar chart
-# ------------------------------------------------------------------
-short_labels = ['Extensively\n(e.g., a full course)', 'Moderately\n(e.g., a dedicated module)',
-                 'Minimally\n(e.g., a few lectures)', 'Not at all']
-colors = ['#2b7bba', '#6ba33d', '#f5b700', '#e01414']
-
-fig, ax = plt.subplots(figsize=(13, 10))
-bars = ax.bar(short_labels, level_counts.values, color=colors, width=0.6)
-
-max_count = level_counts.max()
-for bar, v, p in zip(bars, level_counts.values, level_pcts.values):
-    ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + max_count * 0.02,
-            f"{p:.1f}%", ha='center', va='bottom', fontsize=17, fontweight='bold', color='#333333')
-    ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() / 2, f"{v}",
-            ha='center', va='center', fontsize=20, fontweight='bold', color='white')
-
-ax.set_ylabel('Number of Institutes', fontsize=14)
-ax.set_xlabel('Level of Integration', fontsize=14)
-ax.set_title('To what extent are concepts from Genetics & Heredity\n'
-              'integrated into Evolutionary Biology courses?',
-              fontsize=19, fontweight='bold')
-ax.set_ylim(0, max_count * 1.25)
-for spine in ['top', 'right']:
-    ax.spines[spine].set_visible(False)
-ax.axhline(0, color='black', linewidth=1)
-
-# Legend mapping color -> full option text
-handles = [plt.Rectangle((0, 0), 1, 1, color=c) for c in colors]
-ax.legend(handles, LEVELS, loc='upper right', fontsize=13, frameon=True)
-
-fig.text(0.99, 0.005,
-          f"Total unique institutes (excluding blanks): {total_institutes}  |  "
-          f"Institutes with multiple respondents are aggregated into one",
-          ha='right', fontsize=11, color='gray')
-
-plt.tight_layout(rect=[0, 0.02, 1, 1])
-plt.savefig('q7_genetics_integration.tif', dpi=300, format='tiff', bbox_inches='tight')
-plt.savefig('q7_genetics_integration.png', dpi=200, bbox_inches='tight')
-plt.savefig('q7_genetics_integration.pdf', format='pdf', bbox_inches='tight')
-plt.show()
-####################################################################################################################################################
-
-## Scripts for Figure 16
-### Figure 16 To what extent are Big Data & Genomics concepts integrated into Evolutionary Biology courses?
-import os
-from collections import Counter
-
-import pandas as pd
-import matplotlib.pyplot as plt
-
-# ------------------------------------------------------------------
-# 1. Load data (auto-prompts for upload in Colab if not already present)
-# ------------------------------------------------------------------
-CSV_FILENAME = 'All_in_one_corrected.csv'
-
-if not os.path.exists(CSV_FILENAME):
-    try:
-        from google.colab import files
-        print(f"'{CSV_FILENAME}' not found in the Colab runtime.")
-        print("A file picker will open -- please select your CSV file.")
-        uploaded = files.upload()
-        CSV_FILENAME = next(iter(uploaded))
-    except ImportError:
-        raise FileNotFoundError(
-            f"'{CSV_FILENAME}' not found. Place the CSV in the working "
-            f"directory, or update CSV_FILENAME to the correct path."
-        )
-
-df = pd.read_csv(CSV_FILENAME)
-
-# ------------------------------------------------------------------
-# 2. Identify columns
-# ------------------------------------------------------------------
-inst_col = "Institute's Name: "
-q8_col = [c for c in df.columns if 'Q8.' in c][0]
-print("Institute column:", repr(inst_col))
-print("Q8 column       :", repr(q8_col))
-
-# ------------------------------------------------------------------
-# 3. Canonical option phrases (matched by substring, NOT comma-split,
-#    since the option labels contain their own internal commas)
-# ------------------------------------------------------------------
-LEVELS = [
-    'Extensively (e.g., a full course)',
-    'Moderately (e.g., a dedicated module)',
-    'Minimally (e.g., a few lectures)',
-    'Not at all',
-]
-
-def parse_levels(value):
-    text = str(value)
-    return {lvl for lvl in LEVELS if lvl in text}
-
-sub = df[[inst_col, q8_col]].dropna(subset=[inst_col, q8_col]).copy()
-sub['levels'] = sub[q8_col].apply(parse_levels)
-
-# Institutes with multiple respondents are aggregated into one (union of
-# all levels any respondent from that institute selected).
-institute_levels = (
-    sub.groupby(inst_col)['levels']
-       .apply(lambda series: set().union(*series))
-)
-institute_levels = institute_levels[institute_levels.apply(len) > 0]
-total_institutes = len(institute_levels)
-print(f"\nTotal unique institutes (answered Q8): {total_institutes}")
-
-# ------------------------------------------------------------------
-# 4. Count selections per level. Percentages are of TOTAL SELECTIONS
-#    (sum of counts), not of total institutes, matching the reference.
-# ------------------------------------------------------------------
-counts = Counter()
-for levels in institute_levels:
-    for lvl in levels:
-        counts[lvl] += 1
-
-level_counts = pd.Series(counts).reindex(LEVELS)  # keep fixed display order
-total_responses = int(level_counts.sum())
-level_pcts = level_counts / total_responses * 100
-print(f"\nTotal responses (excluding blanks): {total_responses}")
-for lvl in LEVELS:
-    print(f"  {level_counts[lvl]:>3}  ({level_pcts[lvl]:.1f}%)  {lvl}")
-
-# ------------------------------------------------------------------
-# 5. Plot -- vertical bar chart
-# ------------------------------------------------------------------
-short_labels = ['Extensively\n(e.g., a full course)', 'Moderately\n(e.g., a dedicated module)',
-                 'Minimally\n(e.g., a few lectures)', 'Not at all']
-colors = ['#2b7bba', '#6ba33d', '#f5b700', '#e0761e']
-
-fig, ax = plt.subplots(figsize=(13, 10))
-bars = ax.bar(short_labels, level_counts.values, color=colors, width=0.6)
-
-max_count = level_counts.max()
-for bar, v, p in zip(bars, level_counts.values, level_pcts.values):
-    ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + max_count * 0.02,
-            f"{p:.1f}%", ha='center', va='bottom', fontsize=17, fontweight='bold', color='#333333')
-    ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() / 2, f"{v}",
-            ha='center', va='center', fontsize=20, fontweight='bold', color='white')
-
-ax.set_ylabel('Number of Responses', fontsize=14)
-ax.set_xlabel('Level of Integration', fontsize=14)
-ax.set_title('To what extent are Big Data & Genomics concepts\n'
-              'integrated into Evolutionary Biology courses?',
-              fontsize=19, fontweight='bold')
-ax.set_ylim(0, max_count * 1.3)
-for spine in ['top', 'right']:
-    ax.spines[spine].set_visible(False)
-ax.axhline(0, color='black', linewidth=1)
-
-fig.text(0.99, 0.005,
-          f"""Total unique institutes (excluding blanks): {total_institutes}|
-          Institutes with multiple respondents are aggregated into one""",
-          ha='right', fontsize=11, color='gray')
-
-plt.tight_layout(rect=[0, 0.02, 1, 1])
-plt.savefig('q8_bigdata_genomics_integration.tif', dpi=300, format='tiff', bbox_inches='tight')
-plt.savefig('q8_bigdata_genomics_integration.png', dpi=200, bbox_inches='tight')
-plt.savefig('q8_bigdata_genomics_integration.pdf', format='pdf', bbox_inches='tight')
-plt.show()
-####################################################################################################################################################
-
-## Scripts for Figure 17
-### Figure 17 Integration of Genetics & Heredity vs Big data & Genomics into Evolutionary Biology Cources
+## Scripts for Figure 
+### Figure Integration of Genetics & Heredity vs Big data & Genomics into Evolutionary Biology Courses.
 
 """
 Integration of Genetics & Heredity vs Big Data & Genomics into
@@ -691,94 +435,378 @@ plt.tight_layout(rect=[0, 0.04, 1, 1])
 plt.savefig('q7_vs_q8_integration.tif', dpi=300, format='tiff', bbox_inches='tight')
 plt.savefig('q7_vs_q8_integration.png', dpi=200, bbox_inches='tight')
 plt.show()
-####################################################################################################################################################
+####################################################################################################################################################################################
 
-## Scripts for Figure 19
-### Figure 19 Are there Hands-on Practical Modules Realted to Evolutionary/Ecological/Wildlife Genetics offered to Students?
-import os
-import pandas as pd
+## Scripts for Figure 
+### Figure Are There Hands-on Practical Modules Realated to Evolutionary/Ecologicial/Wildlife Genetics Offered to Students?
+
 import matplotlib.pyplot as plt
+import pandas as pd
 
-CSV_FILE = "All in one corrected.csv"
-NAME_COL = 2    # Institute's Name
-Q12_COL = 16    # Q12. Hands-on practical modules
+CSV_FILE = "All in one corrected.csv"   # updated to match the exact filename with spaces
 
-CATEGORIES = ["Yes", "No, but we plan to introduce it.", "No"]   # also the tie-break order
-TICK_LABELS = ["Yes", "No, But Plan to\nIntroduce It", "No"]
-LEGEND_LABELS = ["Yes", "No, But Plan to Introduce", "No"]
-COLORS = ["#2E9E5E", "#E8A838", "#E05C5C"]
+YES, PLAN, NO = "Yes", "No, but we plan to introduce it.", "No"
+ORDER = [YES, PLAN, NO]                 # also the tie-break priority
 
-# ---------- Load data ----------
-# Auto-prompts for upload in Colab if the file is not already present
-if not os.path.exists(CSV_FILE):
-    try:
-        from google.colab import files
-        print(f"'{CSV_FILE}' not found in the Colab runtime.")
-        print("A file picker will open -- please select your CSV file.")
-        uploaded = files.upload()
-        CSV_FILE = next(iter(uploaded))
-    except ImportError:
-        raise FileNotFoundError(
-            f"'{CSV_FILE}' not found. Place the CSV in the working "
-            f"directory, or update CSV_FILE to the correct path."
-        )
+# ---- Load data ----
+df = pd.read_csv(CSV_FILE, header=None, dtype=str)
 
-# The header spans several lines, so read without one and keep rows with a numeric Sl. No.
-df = pd.read_csv(CSV_FILE, header=None, dtype=str, encoding="utf-8", encoding_errors="replace")
-df = df[df[0].str.strip().str.isdigit().fillna(False) & df[NAME_COL].notna()]
+# Locate columns from the header row
+header = df.iloc[0].fillna("")
+name_col = next(i for i, h in header.items() if "Institute" in h)
+q12_col = next(i for i, h in header.items() if "Q12." in h)
 
+# Keep only response rows (first column is a serial number)
+rows = df[df[0].fillna("").str.strip().str.fullmatch(r"\d+")]
 data = pd.DataFrame({
-    "institute": df[NAME_COL].str.strip(),
-    "answer": df[Q12_COL].str.strip(),
-})
-data = data[data["answer"].isin(CATEGORIES)]   # drop blank answers
+    "institute": rows[name_col].str.strip(),
+    "answer": rows[q12_col].str.strip(),
+}).dropna()
 
-# ---------- One answer per institute ----------
-def majority(answers):
-    counts = answers.value_counts()
-    # Most frequent answer; ties go to the earliest entry in CATEGORIES
-    return max(CATEGORIES, key=lambda c: counts.get(c, 0))
+# ---- One answer per institute (majority; ties: Yes > Plan > No) ----
+votes = pd.crosstab(data["institute"], data["answer"]).reindex(columns=ORDER, fill_value=0)
+majority = votes.idxmax(axis=1)         # first column wins a tie
 
-per_institute = data.groupby("institute")["answer"].agg(majority)
-values = per_institute.value_counts().reindex(CATEGORIES, fill_value=0)
-total = values.sum()
-percent = values / total * 100
-print(values, "\nTotal institutes:", total)
+counts = majority.value_counts().reindex(ORDER, fill_value=0)
+total = int(counts.sum())
+pct = counts / total * 100
 
-# ---------- Plot ----------
-fig, ax = plt.subplots(figsize=(11, 8))
-bars = ax.bar(TICK_LABELS, values, width=0.5, color=COLORS, edgecolor="white", linewidth=1.5, zorder=3)
+# ---- Plot ----
+labels = ["Yes", "No, But Plan to\nIntroduce It", "No"]
+legend_names = ["Yes", "No, But Plan to Introduce", "No"]
+colors = ["#2E9E5E", "#E8A838", "#E05C5C"]
 
-for bar, n, p in zip(bars, values, percent):
+fig, ax = plt.subplots(figsize=(10.5, 7.5))
+bars = ax.bar(labels, counts.values, width=0.5, color=colors,
+              edgecolor="white", linewidth=1.5, zorder=3)
+
+for bar, n, p in zip(bars, counts.values, pct.values):
     x = bar.get_x() + bar.get_width() / 2
+    ax.text(x, n / 2, f"{n}", ha="center", va="center",
+            color="white", fontsize=19, fontweight="bold")
     ax.text(x, n + 0.6, f"{p:.1f}%", ha="center", va="bottom",
-            fontsize=13, fontweight="bold", color="#222222")
-    ax.text(x, n / 2, str(n), ha="center", va="center",
-            fontsize=18, fontweight="bold", color="white")
+            color="#222222", fontsize=13.5, fontweight="bold")
 
 ax.set_title("Are There Hands-on Practical Modules Related to\n"
              "Evolutionary / Ecological / Wildlife Genetics\n"
-             "Offered to Students?", fontsize=13, fontweight="bold", pad=20)
+             "Offered to Students?",
+             fontsize=13.5, fontweight="bold", pad=18)
 ax.set_ylabel("Number of Unique Institutes", fontsize=12)
-ax.set_ylim(0, values.max() * 1.22)
-ax.yaxis.grid(True, linestyle="--", alpha=0.5, color="gray", zorder=0)
-ax.set_axisbelow(True)
+ax.set_ylim(0, counts.max() * 1.25)
+ax.set_yticks(range(0, int(counts.max()) + 10, 10))
+
+# No horizontal dotted gridlines
+ax.grid(False)
+
 for side in ["top", "right", "left"]:
     ax.spines[side].set_visible(False)
-plt.setp(ax.get_xticklabels(), fontsize=12, fontweight="bold")
-ax.tick_params(axis="x", length=0, pad=10)
 
-ax.legend(bars, [f"{l} \u2014 {n} institutes ({p:.1f}%)"
-                 for l, n, p in zip(LEGEND_LABELS, values, percent)],
-          title="Response Categories", loc="upper right", fontsize=10, title_fontsize=10)
+ax.tick_params(axis="x", length=0, pad=10, labelsize=12.5)
+for tick in ax.get_xticklabels():
+    tick.set_fontweight("bold")
 
-fig.text(0.98, 0.01, f"Total unique institutes: {total}  |  Each institute counted once (majority response)",
-         ha="right", fontsize=9, color="gray")
+ax.legend(bars,
+          [f"{name} \u2014 {n} institutes ({p:.1f}%)"
+           for name, n, p in zip(legend_names, counts.values, pct.values)],
+          title="Response Categories", loc="upper right", fontsize=10.5)
 
-plt.tight_layout(rect=(0, 0.02, 1, 1))
-plt.savefig("hands_on_modules_chart.png", dpi=200, bbox_inches="tight")
+fig.text(0.98, 0.012,
+         f"Total unique institutes: {total}  |  Each institute counted once (majority response)",
+         ha="right", fontsize=9.5, color="#888888")
+
+plt.tight_layout(rect=(0, 0.025, 1, 1))
+plt.savefig("q12_practical_modules.tif", dpi=300, bbox_inches="tight")
 plt.show()
-####################################################################################################################################################
+####################################################################################################################################################################################
 
-## Scripts for Figure 22
-### Figure 19 Are there Hands-on Practical Modules Realted to Evolutionary/Ecological/Wildlife Genetics offered to Students?
+## Scripts for Figure 
+### Figure A. Awareness of Free Modules B. Free Online Evolutionary Biology Platforms Known 
+
+# Google Colab: paste into one cell and run, then pick your CSV when asked.
+import sys, collections
+import pandas as pd
+import matplotlib.pyplot as plt
+from matplotlib.patches import Patch, Rectangle
+
+# ---------------- settings ----------------
+TIE_COUNTS_AS = "Yes"   # institute with equal Yes/No replies ("Yes" reproduces 58 vs 46)
+PLATFORMS = ["YouTube", "Coursera", "iBiology", "SMBE IDEA", "NPTEL", "SWAYAM", "Others"]
+BLUE, RED = "#1F5FA8", "#D9534F"                          # panel A
+GENERAL, TRIO, DUO, YT = "#1F6BB0", "#E5706A", "#3E9B50", "#E8A33D"   # panel B
+GREY, BAND = "#D9DEE3", "#F2F2F2"
+
+# ---------------- load ----------------
+if "google.colab" in sys.modules:
+    from google.colab import files
+    path = next(iter(files.upload()))
+else:
+    path = sys.argv[1]
+
+raw = pd.read_csv(path, header=None, encoding="utf-8-sig", dtype=str)
+is_data = pd.to_numeric(raw[0], errors="coerce").notna()
+first = is_data.idxmax()
+header = raw.loc[:first - 1].fillna("").agg(" ".join)
+
+def column(tag):
+    return next(c for c in raw.columns if tag in header[c])
+
+df = raw[is_data].copy()
+df["institute"] = df[2].str.strip().str.upper()
+q13, q14 = column("Q13."), column("Q14.")
+
+# ---------------- panel A: one answer per institute (majority) ----------------
+def yes_no(x):
+    x = str(x).strip().lower()
+    if x == "yes": return "Yes"
+    if x.startswith("no"): return "No"   # includes "No, but we plan to..."
+    return None
+
+df["aware"] = df[q13].map(yes_no)
+awareness, ties = collections.Counter(), 0
+for _, g in df.groupby("institute"):
+    c = g["aware"].value_counts()
+    if c.empty: continue
+    y, n = c.get("Yes", 0), c.get("No", 0)
+    ties += int(y == n)
+    awareness["Yes" if y > n else "No" if n > y else TIE_COUNTS_AS] += 1
+n_a = sum(awareness.values())
+
+# ---------------- panel B: all platforms named by anyone at the institute ----------------
+combos = collections.Counter()
+for _, g in df.groupby("institute"):
+    named = {t.strip().lower() for v in g[q14].dropna() for t in v.split(",")}
+    s = frozenset(p for p in PLATFORMS if p.lower() in named)
+    if s: combos[s] += 1
+n_b = sum(combos.values())
+order = sorted(combos.items(), key=lambda kv: (-kv[1], -len(kv[0]), sorted(PLATFORMS.index(p) for p in kv[0])))
+totals = [sum(n for s, n in combos.items() if p in s) for p in PLATFORMS]
+
+def colour(s):
+    if {"YouTube", "Coursera", "iBiology"} <= s: return TRIO
+    if s == {"YouTube", "Coursera"}: return DUO
+    if s == {"YouTube"}: return YT
+    return GENERAL
+
+# ---------------- figure ----------------
+plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 11, "pdf.fonttype": 42})
+fig = plt.figure(figsize=(16.5, 8.2))
+ax_a   = fig.add_axes([0.045, 0.570, 0.215, 0.360])
+ax_bar = fig.add_axes([0.320, 0.530, 0.670, 0.400])
+ax_tot = fig.add_axes([0.045, 0.200, 0.160, 0.280])
+ax_mat = fig.add_axes([0.320, 0.200, 0.670, 0.280])
+
+def clean(ax):
+    ax.spines[["top", "right"]].set_visible(False)
+
+# A
+vals = [awareness["Yes"], awareness["No"]]
+ax_a.bar([0, 1], vals, width=0.54, color=[BLUE, RED])
+for x, v in enumerate(vals):
+    ax_a.text(x, v + 2, f"{v} Institutes\n({v / n_a:.1%})", ha="center", va="bottom",
+              fontsize=13, fontweight="bold")
+ax_a.set_xticks([0, 1], ["Yes\n(Aware)", "No\n(Not Aware)"])
+ax_a.set_ylim(0, max(vals) * 1.3); ax_a.set_xlim(-0.55, 1.55)
+ax_a.set_ylabel("Number of Institutes", fontsize=12)
+clean(ax_a)
+
+# B: intersection bars
+x = range(len(order))
+ax_bar.bar(x, [n for _, n in order], width=0.6, color=[colour(s) for s, _ in order])
+top = max(n for _, n in order)
+for i, (_, n) in enumerate(order):
+    ax_bar.text(i, n + top * 0.02, n, ha="center", va="bottom", fontsize=13, fontweight="bold")
+ax_bar.set_xlim(-0.6, len(order) - 0.4); ax_bar.set_ylim(0, top * 1.05)
+ax_bar.set_xticks([])
+ax_bar.set_ylabel("Number of Institutes", fontsize=12)
+clean(ax_bar)
+
+# dot matrix
+rows = len(PLATFORMS)
+for r in range(0, rows, 2):
+    ax_mat.add_patch(Rectangle((-0.6, r - 0.5), len(order) + 0.2, 1, color=BAND, zorder=0))
+for i, (s, _) in enumerate(order):
+    on = [r for r, p in enumerate(PLATFORMS) if p in s]
+    off = [r for r in range(rows) if r not in on]
+    ax_mat.scatter([i] * len(off), off, s=170, color=GREY, zorder=2)
+    ax_mat.plot([i] * len(on), on, color=colour(s), lw=3.2, zorder=3)
+    ax_mat.scatter([i] * len(on), on, s=270, color=colour(s), zorder=4)
+ax_mat.set_xlim(-0.6, len(order) - 0.4); ax_mat.set_ylim(rows - 0.5, -0.5)
+ax_mat.axis("off")
+for r, p in enumerate(PLATFORMS):      # platform names, left of the matrix
+    ax_mat.text(-0.9, r, p, ha="right", va="center", fontsize=12.5)
+
+# total per platform (bars grow leftwards)
+ax_tot.barh(range(rows), totals, height=0.62, color=GENERAL)
+ax_tot.set_ylim(rows - 0.5, -0.5); ax_tot.set_xlim(max(totals) * 1.05, 0)
+ax_tot.yaxis.tick_right(); ax_tot.set_yticks([])
+ax_tot.spines[["top", "left"]].set_visible(False)
+ax_tot.set_xlabel("Total Institutes\nAware of Platform")
+
+# titles, legend, footnote
+fig.text(0.045, 0.965, "A. Awareness of Free Modules", fontsize=17, fontweight="bold")
+fig.text(0.320, 0.965, "B. Free Online Evolutionary Biology Platforms Known", fontsize=17, fontweight="bold")
+fig.legend(handles=[Patch(color=GENERAL, label="General Combination"),
+                    Patch(color=TRIO, label="YouTube + Coursera + iBiology Together"),
+                    Patch(color=DUO, label="YouTube + Coursera Only"),
+                    Patch(color=YT, label="YouTube Only")],
+           title="Panel B \u2013 Highlighted Combinations", title_fontsize=12.5,
+           loc="lower center", bbox_to_anchor=(0.5, 0.065), ncol=4, fontsize=11.5)
+fig.text(0.5, 0.012,
+         f"Panel A: n = {n_a} institutes   |   Panel B: n = {n_b} institutes   |   Each institute counted once\n"
+         "Panel B: connected dots = platforms known together; bar height = institutes with that exact combination",
+         ha="center", va="bottom", fontsize=10.5, color="grey")
+
+fig.savefig("awareness_platforms.png", dpi=300, bbox_inches="tight")
+fig.savefig("awareness_platforms.tif", bbox_inches="tight")
+plt.show()
+####################################################################################################################################################################################
+
+## Scripts for Figure 
+### Figure Key Tools, Instruments & Setups Available in Labs
+
+"""
+Q16: Key Tools, Instruments & Setups Available in Labs
+Run this in Google Colab.
+
+Extracts institute-level equipment categories from Q16 (multi-select,
+comma-separated), collapses multiple respondents per institute into one
+combined set per institute, and counts how many institutes fall into each
+category. "Other / Not Specified" is only counted for institutes where it
+is the ONLY category reported (i.e. no real equipment category was also
+given) -- matching the reference chart's logic.
+"""
+
+import os
+from collections import Counter
+
+import pandas as pd
+import matplotlib.pyplot as plt
+
+# ------------------------------------------------------------------
+# 1. Load data (auto-prompts for upload in Colab if not already present)
+# ------------------------------------------------------------------
+CSV_FILENAME = 'All_in_one_corrected.csv'
+
+if not os.path.exists(CSV_FILENAME):
+    try:
+        from google.colab import files
+        print(f"'{CSV_FILENAME}' not found in the Colab runtime.")
+        print("A file picker will open -- please select your CSV file.")
+        uploaded = files.upload()
+        CSV_FILENAME = next(iter(uploaded))
+    except ImportError:
+        raise FileNotFoundError(
+            f"'{CSV_FILENAME}' not found. Place the CSV in the working "
+            f"directory, or update CSV_FILENAME to the correct path."
+        )
+
+df = pd.read_csv(CSV_FILENAME)
+
+# ------------------------------------------------------------------
+# 2. Identify columns
+# ------------------------------------------------------------------
+inst_col = "Institute's Name: "
+q16_col = [c for c in df.columns if c.strip().startswith('Q16.')][0]
+print("Institute column:", repr(inst_col))
+print("Q16 column      :", repr(q16_col))
+
+OTHER_LABEL = 'Other / Not Specified'
+
+# ------------------------------------------------------------------
+# 3. Build institute-level category sets
+#    Each response is a comma-separated list of category labels. Multiple
+#    respondents per institute are unioned into a single set per institute.
+# ------------------------------------------------------------------
+sub = df[[inst_col, q16_col]].dropna(subset=[inst_col, q16_col]).copy()
+
+def parse_categories(value):
+    return {p.strip() for p in str(value).split(',') if p.strip()}
+
+sub['categories'] = sub[q16_col].apply(parse_categories)
+
+institute_categories = (
+    sub.groupby(inst_col)['categories']
+       .apply(lambda series: set().union(*series))
+)
+institute_categories = institute_categories[institute_categories.apply(len) > 0]
+total_institutes = len(institute_categories)
+print(f"\nTotal unique institutes (answered Q16): {total_institutes}")
+
+# ------------------------------------------------------------------
+# 4. Count institutes per category.
+#    "Other / Not Specified" only counts institutes where it's the SOLE
+#    category (i.e. no specific equipment category was also mentioned).
+#    All other categories count every institute that mentioned them,
+#    regardless of what else was mentioned.
+# ------------------------------------------------------------------
+counts = Counter()
+for cats in institute_categories:
+    if cats == {OTHER_LABEL}:
+        counts[OTHER_LABEL] += 1
+    for cat in cats:
+        if cat != OTHER_LABEL:
+            counts[cat] += 1
+
+category_counts = (
+    pd.Series(counts)
+      .sort_values(ascending=False)
+      .rename('Count')
+      .to_frame()
+)
+category_counts['Pct'] = category_counts['Count'] / total_institutes * 100
+print("\nCategory counts:")
+print(category_counts)
+
+# ------------------------------------------------------------------
+# 5. Plot -- horizontal bar chart, largest on top
+# ------------------------------------------------------------------
+plot_data = category_counts.sort_values('Count', ascending=True)  # smallest at bottom for barh
+
+color_map = {
+    'PCR & Molecular Biology Equipment': '#1f5fa8',
+    'Other / Not Specified': '#2e9e5b',
+    'Bioinformatics & Computational Tools': '#e8a13a',
+    'Sequencing & Genomics Tools': '#d9534f',
+    'Cell Culture & Wet Lab Facilities': '#7b52ae',
+    'Microscopy & Imaging Equipment': '#12a68a',
+}
+colors = [color_map.get(idx, '#999999') for idx in plot_data.index]
+
+fig, ax = plt.subplots(figsize=(15, 10))
+bars = ax.barh(plot_data.index, plot_data['Count'], color=colors, height=0.65)
+
+max_count = max(plot_data['Count'])
+for bar, v, p in zip(bars, plot_data['Count'], plot_data['Pct']):
+    w = bar.get_width()
+    ax.text(w / 2, bar.get_y() + bar.get_height() / 2, f"{v}",
+            ha='center', va='center', fontsize=16, fontweight='bold', color='white')
+    ax.text(w + max_count * 0.035, bar.get_y() + bar.get_height() / 2, f"{p:.1f}%",
+            ha='left', va='center', fontsize=14, fontweight='bold', color='black')
+
+ax.set_xlabel('Number of Unique Institutes', fontsize=14)
+ax.set_title('Key Tools, Instruments & Setups Available in Labs',
+              fontsize=19, fontweight='bold')
+ax.set_xlim(0, max_count * 1.25)
+for spine in ['top', 'right', 'left']:
+    ax.spines[spine].set_visible(False)
+ax.axvline(0, color='black', linewidth=1)
+ax.tick_params(axis='y', labelsize=13)
+for label in ax.get_yticklabels():
+    label.set_fontweight('bold')
+
+# Legend (category -> color), largest-first order
+legend_order = plot_data.index[::-1]
+handles = [plt.Rectangle((0, 0), 1, 1, color=color_map.get(cat, '#999999')) for cat in legend_order]
+ax.legend(handles, legend_order, title='Category Legend', loc='upper center',
+          bbox_to_anchor=(0.5, -0.15), ncol=3, fontsize=12, title_fontsize=13, frameon=True)
+
+fig.text(0.99, 0.01,
+          f"Total unique institutes: {total_institutes}  |  An institute may appear in "
+          f"multiple categories  |  % based on total unique institutes",
+          ha='right', fontsize=10, color='gray')
+
+plt.tight_layout(rect=[0, 0.05, 1, 1])
+plt.savefig('q16_lab_tools.tif', dpi=300, format='tiff', bbox_inches='tight')
+plt.savefig('q16_lab_tools.png', dpi=200, bbox_inches='tight')
+plt.show()
+####################################################################################################################################################################################

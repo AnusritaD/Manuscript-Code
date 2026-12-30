@@ -1,27 +1,15 @@
-# Manuscript-Code
+### Manuscript-Code
 
-This repository contains the Python scripts (written for Google Colab) used to generate the figures in the manuscript, based on the survey data collected from the academic institutions ("All_in_one_corrected.csv"). Each script loads the survey data, aggregates responses at the institute level (collapsing multiple respondents per institute where applicable), and produces a visual representation of all the data (saved as high-resolution '.tif' and preview '.png' and '.pdf' files). 
+This repository contains the Python scripts (written for Google Colab) used to generate the figures in the manuscript, based on the survey data collected from academic institutions in India ("MASTER DATA SURVEY.csv"). Each script processes and visualises the survey responses, aggregating data at the institutional level wherever applicable, and generates high-quality figures. The figures are saved in high-resolution .tif format, along with preview versions in .png and .pdf formats. 
 
-Figure 2.a) Institutions offering relevant life-sciences courses.
-Two-panel figure showing (left) the proportion of institutions that do/do not offer courses related to evolution, ecology, or wildlife genetics, and (right) a breakdown of the specific course categories offered.  
+## For Main paper
+Figure 4 (Manu): A two - panel figure showing (left) the number and proportion of institutions offering relevant life-sciences courses and (right) an UpSet plot illustrating the collaborations of genomics-related topics covered in institutional curricula, including Bioinformatics, Phylogenomics, NGS technologies, and Genome Assembly. 
+Figure 5 (Manu): (A. Major institutional challenges), A horizontal bar chart showing the frequency of reported institutional challenges, including lack of institutional infrastructure, lack of funding, lack of trained personnel, limited access to field stations, restricted access to datasets, and administrative hurdles. (B. Resources required to strengthened institutional capacity), A horizontal bar chart ranking the resources and support mechanisms identified by institutions as most useful for improving evolutionary and wildlife genetics education and research. These include funding, faculty training, teaching materials, research infrastructure, computational resources, collaborations, and access to specialized facilities. 
 
-Figure 2.b) Major course areas. 
-An UpSet plot showing which combinations of genomics-related topics (e.g., Bioinformatics, Phylogenomics, NGS technologies, Genome assembly) are covered together in institutes' curricula, along with per-topic totals. 
-
-Figure 2.c) Integration of genetics/heredity vs. genomics/big-data approaches.
-A grouped bar chart comparing how extensively genetics & heredity concepts versus big data & genomics concepts are integrated into evolutionary biology courses, across four levels of integration. 
-
-Figure 2.d) Academic level at which relevant courses are offered.  
-A 3-set Venn diagram (paired with a bar chart) showing the overlap between institutes offering courses at the Bachelor's, Master's, and Diploma/Certificate levels. 
-
-Figure 2.e) Availability of hands-on training. 
-A horizontal bar chart of the key lab tools, instruments, and setups (e.g., PCR & molecular biology equipment, sequencing tools, bioinformatics resources) available at institutes for evolutionary, ecological, or wildlife-genetics training. 
-
-Figure 2.f) Awareness of freely available online learning resources. 
-A stacked figure showing (top) institute-level awareness of free online evolutionary-biology learning modules, and (bottom) an UpSet plot of which specific platforms (e.g., YouTube, Coursera, iBiology, SWAYAM, NPTEL) institutes are aware of. 
-
-Figure 3.a) Major institutional constraints. 
-A bar chart of the unique-institute counts for each reported challenge - including infrastructure, funding, skilled personnel, and field-station/data access limitations. 
-
-Figure 3.b) Priorities for improving genomics education and research. 
-A bar chart ranking the resources institutes say would most help them teach evolutionary/wildlife genetics - e.g., funding, faculty training, teaching materials, computational infrastructure, and collaborations.  
+## For Supplementary 
+Figure 1 (Supple): A horizontal bar chart showing the distribution of different courses offered by participating institutions, including Conservation Biology, Bioinformatics and Omics technologies, Ecology, Evolution, Molecular Biology, Biotechnology, Wildlife, and other related subjects.
+Figure 2 (Supple): A three-set Venn diagram, accompanied by a bar chart, illustrating the overlap between institutions offering relevant courses at Bachelor's, Master's, and Diploma/Certificate levels. 
+Figure 3 (Supple): A grouped bar chart comparing the extent to which genetics and heredity concepts and big-data and genomics approaches are integrated into evolutionary biology courses across four levels: extensively, moderately, minimally, and not at all. 
+Figure 4 (Supple): A bar chart showing the number and proportion of institutions offering hands-on practical modules related to evolutionary, ecological, and wildlife genetics, categorised into Yes, No but plan to introduce it, and No. 
+Figure 5 (Supple): A two- panel figure showing (top) institutional awareness of free online evolutionary biology learning modules and (bottom) at UpSet plot illustrating combinations of online learning platforms known to institutions, including YouTube, Coursera, iBiology, SWAYAM, NPTEL, and other resources. 
+Figure 6 (Supple): A horizontal bar chart illustrating the availability of key tools and infrastructure for practical training in evolutionary, ecological, and wildlife genetics. categories include PCR and molecular biology equipment, bioinformatics and computational tools, sequencing and genomics technologies, cell culture and wet-lab facilities, and microscopy and imaging equipment.    

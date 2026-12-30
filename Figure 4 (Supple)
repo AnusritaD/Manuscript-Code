@@ -1,0 +1,81 @@
+## Scripts for Figure 
+### Figure Are There Hands-on Practical Modules Realated to Evolutionary/Ecologicial/Wildlife Genetics Offered to Students?
+
+import matplotlib.pyplot as plt
+import pandas as pd
+
+CSV_FILE = "All in one corrected.csv"   # updated to match the exact filename with spaces
+
+YES, PLAN, NO = "Yes", "No, but we plan to introduce it.", "No"
+ORDER = [YES, PLAN, NO]                 # also the tie-break priority
+
+# ---- Load data ----
+df = pd.read_csv(CSV_FILE, header=None, dtype=str)
+
+# Locate columns from the header row
+header = df.iloc[0].fillna("")
+name_col = next(i for i, h in header.items() if "Institute" in h)
+q12_col = next(i for i, h in header.items() if "Q12." in h)
+
+# Keep only response rows (first column is a serial number)
+rows = df[df[0].fillna("").str.strip().str.fullmatch(r"\d+")]
+data = pd.DataFrame({
+    "institute": rows[name_col].str.strip(),
+    "answer": rows[q12_col].str.strip(),
+}).dropna()
+
+# ---- One answer per institute (majority; ties: Yes > Plan > No) ----
+votes = pd.crosstab(data["institute"], data["answer"]).reindex(columns=ORDER, fill_value=0)
+majority = votes.idxmax(axis=1)         # first column wins a tie
+
+counts = majority.value_counts().reindex(ORDER, fill_value=0)
+total = int(counts.sum())
+pct = counts / total * 100
+
+# ---- Plot ----
+labels = ["Yes", "No, But Plan to\nIntroduce It", "No"]
+legend_names = ["Yes", "No, But Plan to Introduce", "No"]
+colors = ["#2E9E5E", "#E8A838", "#E05C5C"]
+
+fig, ax = plt.subplots(figsize=(10.5, 7.5))
+bars = ax.bar(labels, counts.values, width=0.5, color=colors,
+              edgecolor="white", linewidth=1.5, zorder=3)
+
+for bar, n, p in zip(bars, counts.values, pct.values):
+    x = bar.get_x() + bar.get_width() / 2
+    ax.text(x, n / 2, f"{n}", ha="center", va="center",
+            color="white", fontsize=19, fontweight="bold")
+    ax.text(x, n + 0.6, f"{p:.1f}%", ha="center", va="bottom",
+            color="#222222", fontsize=13.5, fontweight="bold")
+
+ax.set_title("Are There Hands-on Practical Modules Related to\n"
+             "Evolutionary / Ecological / Wildlife Genetics\n"
+             "Offered to Students?",
+             fontsize=13.5, fontweight="bold", pad=18)
+ax.set_ylabel("Number of Unique Institutes", fontsize=12)
+ax.set_ylim(0, counts.max() * 1.25)
+ax.set_yticks(range(0, int(counts.max()) + 10, 10))
+
+# No horizontal dotted gridlines
+ax.grid(False)
+
+for side in ["top", "right", "left"]:
+    ax.spines[side].set_visible(False)
+
+ax.tick_params(axis="x", length=0, pad=10, labelsize=12.5)
+for tick in ax.get_xticklabels():
+    tick.set_fontweight("bold")
+
+ax.legend(bars,
+          [f"{name} \u2014 {n} institutes ({p:.1f}%)"
+           for name, n, p in zip(legend_names, counts.values, pct.values)],
+          title="Response Categories", loc="upper right", fontsize=10.5)
+
+fig.text(0.98, 0.012,
+         f"Total unique institutes: {total}  |  Each institute counted once (majority response)",
+         ha="right", fontsize=9.5, color="#888888")
+
+plt.tight_layout(rect=(0, 0.025, 1, 1))
+plt.savefig("q12_practical_modules.tif", dpi=300, bbox_inches="tight")
+plt.show()
+####################################################################################################################################################################################
